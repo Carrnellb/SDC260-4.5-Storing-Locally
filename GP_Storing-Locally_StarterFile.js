@@ -1,7 +1,13 @@
 /*
-    Author:
-    Date:
-    Purpose:
+    Assignment: SDC260 4.5 Guided Practice - Storing Locally
+    Author: Carrnell Baskerville
+    Date: December 10, 2026
+    Purpose: Main script for the Molten Dreams Glassworks home page. It builds the
+             product cards from the product list, handles Add To Cart, lowers the
+             stock, and saves the inventory, cart and reservation end time in
+             localStorage so the cart survives a refresh or a closed browser. It
+             also runs the 15-minute reservation timer and clears the cart, putting
+             the stock back, when the time runs out.
 */
 
 /* =========================================
@@ -9,6 +15,7 @@
 ========================================= */
 
 // STEP 3
+// Product list: six starter pieces plus three new pieces (ids 7-9)
 const defaultProducts = [{
 		id: 1,
 		name: "Aurora Vase",
@@ -56,6 +63,30 @@ const defaultProducts = [{
 		stock: 0,
 		image: "images/NebulaOrb.png",
 		description: "Galaxy-inspired decorative glass orb."
+	},
+	{
+		id: 7,
+		name: "Lagoon Paperweight",
+		price: 55,
+		stock: 6,
+		image: "images/LagoonPaperweight.jpg",
+		description: "Dome paperweight with swirling teal lagoon colors and suspended bubbles."
+	},
+	{
+		id: 8,
+		name: "Twilight Bud Vase",
+		price: 68,
+		stock: 3,
+		image: "images/TwilightBudVase.jpg",
+		description: "Slender bud vase that fades from violet to midnight blue with gold flecks."
+	},
+	{
+		id: 9,
+		name: "Glacier Tumbler Set",
+		price: 85,
+		stock: 2,
+		image: "images/GlacierTumblers.jpg",
+		description: "Set of two frosted, ice-textured tumblers with crackled clear bases."
 	}
 ];
 
@@ -64,6 +95,10 @@ const defaultProducts = [{
 ========================================= */
 
 // STEP 4
+// Load saved data from localStorage, or fall back to the defaults on a first visit
+let products = JSON.parse(localStorage.getItem("products")) || defaultProducts;
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
+let cartEndTime = localStorage.getItem("cartEndTime") || null;
 
 /* =========================================
     DOM REFERENCES
@@ -80,6 +115,17 @@ const cartButton = document.getElementById("cart-button");
 ========================================= */
 
 // STEP 5
+// Open the cart page by mouse click or by keyboard (Enter or Space)
+if (cartButton) {
+	cartButton.addEventListener("click", () => window.location.href = "cart.html");
+
+	cartButton.addEventListener("keydown", e => {
+		if (e.key === "Enter" || e.key === " ") {
+			e.preventDefault();
+			window.location.href = "cart.html";
+		}
+	});
+}
 
 
 /* =========================================
@@ -87,6 +133,11 @@ const cartButton = document.getElementById("cart-button");
 ========================================= */
 
 // STEP 6
+// Tooltip that follows the mouse over sold-out products
+const tooltip = document.createElement("div");
+tooltip.classList.add("mouse-tooltip");
+tooltip.textContent = "OUT OF STOCK";
+document.body.appendChild(tooltip);
 
 
 /* =========================================
@@ -94,6 +145,50 @@ const cartButton = document.getElementById("cart-button");
 ========================================= */
 
 // STEP 7
+// Build one product card per item and place it in the product grid
+function displayProducts() {
+
+	productGrid.innerHTML = "";
+	products.forEach(product => {
+		const card = document.createElement("article");
+		card.classList.add("product-card");
+
+		if (product.stock === 0) {
+			card.classList.add("out-of-stock");
+
+			// Show tooltip while mouse moves
+			card.addEventListener("mousemove", event => {
+				tooltip.style.left = `${event.clientX}px`;
+				tooltip.style.top = `${event.clientY}px`;
+				tooltip.classList.add("show");
+			});
+
+			// Hide tooltip
+			card.addEventListener("mouseleave", () => {
+				tooltip.classList.remove("show");
+			});
+		}
+
+		card.innerHTML = `
+			<img src="${product.image}" alt="${product.name}">
+			<section class="product-content">
+				<h3>${product.name}</h3>
+				<p>${product.description}</p>
+				<p>$${product.price}</p>
+				<p class="stock">Available: ${product.stock}</p>
+				<button
+					${product.stock === 0 ? "disabled" : ""}
+					onclick="addToCart(${product.id})"
+					aria-label="Add ${product.name} to cart"
+				>
+					Add To Cart
+				</button>
+			</section>
+		`;
+
+		productGrid.appendChild(card);
+	});
+}
 
 
 /* =========================================
@@ -101,6 +196,21 @@ const cartButton = document.getElementById("cart-button");
 ========================================= */
 
 // STEP 8
+// Reserve one unit: lower stock, add to cart, save, start timer, redraw
+function addToCart(id) {
+	const product = products.find(p => p.id === id);
+	if (product.stock <= 0) return;
+
+	product.stock--;
+	cart.push(product);
+
+	// Update inventory functions
+	saveData();
+	startTimer();
+	displayProducts();
+	displayCart();
+	showNotification();
+}
 
 
 /* =========================================
@@ -115,6 +225,12 @@ function displayCart() {
 ========================================= */
 
 // STEP 9
+// Write the inventory, cart and end time to localStorage as JSON text
+function saveData() {
+	localStorage.setItem("products", JSON.stringify(products));
+	localStorage.setItem("cart", JSON.stringify(cart));
+	if (cartEndTime) localStorage.setItem("cartEndTime", cartEndTime);
+}
 
 
 /* =========================================
@@ -130,6 +246,33 @@ function showNotification() {
 ========================================= */
 
 // STEP 10
+// Start the 15-minute reservation once, on the first item added
+function startTimer() {
+	if (!cartEndTime) {
+		cartEndTime = Date.now() + 15 * 60 * 1000; // 15 minutes
+		localStorage.setItem("cartEndTime", cartEndTime);
+	}
+}
+
+// Show the minutes and seconds left; clear the cart when time is up
+function updateTimer() {
+	if (!countdown) return;
+	if (!cartEndTime) {
+		countdown.textContent = "15:00";
+		return;
+	}
+
+	const remaining = cartEndTime - Date.now();
+
+	if (remaining <= 0) {
+		clearCart();
+		return;
+	}
+
+	const m = Math.floor(remaining / 1000 / 60);
+	const s = Math.floor((remaining / 1000) % 60);
+	countdown.textContent = `${m}:${s.toString().padStart(2, "0")}`;
+}
 
 
 /* =========================================
@@ -137,6 +280,26 @@ function showNotification() {
 ========================================= */
 
 // STEP 11
+// Return reserved stock, empty the cart and remove the saved cart data
+function clearCart() {
+	cart.forEach(item => {
+		const p = products.find(x => x.id === item.id);
+		if (p) p.stock++;
+	});
+
+	cart = [];
+	cartEndTime = null;
+
+	localStorage.removeItem("cart");
+	localStorage.removeItem("cartEndTime");
+	localStorage.setItem("products", JSON.stringify(products));
+
+	displayProducts();
+	displayCart();
+
+	if (countdown) countdown.textContent = "15:00";
+	alert("Your item reservations have ended. Stock availability may have changed.");
+}
 
 
 /* =========================================

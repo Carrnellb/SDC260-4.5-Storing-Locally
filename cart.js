@@ -1,7 +1,12 @@
 /*
-    Author:
-    Date:
-    Purpose:
+    Assignment: SDC260 4.5 Guided Practice - Storing Locally
+    Author: Carrnell Baskerville
+    Date: December 10, 2026
+    Purpose: Script for the cart page. It reads the cart, inventory and
+             reservation end time that the home page saved in localStorage,
+             lists each reserved item with the total, keeps the countdown in
+             step with the real clock, and when the reservation expires it puts
+             the stock back, clears the saved cart and returns to the home page.
 */
 
 /* =========================================
@@ -49,6 +54,30 @@ const countdown = document.getElementById("countdown");
 ========================================= */
 
 // STEP 12
+// List each reserved item and add up the total price
+function displayCart() {
+    // Clear previous render before rebuilding UI
+    cartItems.innerHTML = "";
+    let total = 0;
+
+    // Loop through each item in cart
+    cart.forEach(item => {
+        total += item.price;
+
+        const section = document.createElement("section");
+        section.classList.add("cart-item");
+
+        section.innerHTML = `
+            <p>${item.name}</p>
+            <p>$${item.price}</p>
+        `;
+
+        cartItems.appendChild(section);
+    });
+
+    // Update total display after loop completes
+    cartTotal.textContent = `Total: $${total}`;
+}
 
 
 /* =========================================
@@ -56,6 +85,31 @@ const countdown = document.getElementById("countdown");
 ========================================= */
 
 // STEP 13
+// When the reservation ends: restore stock, clear the cart, go back home
+function expireCart() {
+
+    // Restore stock back to inventory
+    cart.forEach(item => {
+        const product = products.find(product => product.id === item.id);
+
+        if (product) {
+            product.stock++;
+        }
+    });
+
+    // Update cart data in local storage
+    localStorage.setItem("products", JSON.stringify(products));
+
+    // Clear cart-related storage
+    localStorage.removeItem("cart");
+    localStorage.removeItem("cartEndTime");
+
+    // Notify user cart has expired
+    alert("Your item reservations have ended. Stock availability may have changed.");
+
+    // Redirect user back to the home page
+    window.location.href = "index.html";
+}
 
 
 /* =========================================
